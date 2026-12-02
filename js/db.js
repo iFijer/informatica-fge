@@ -402,6 +402,54 @@
                     }
                 }
 
+                const migDocRef = fbDb.collection('counters').doc('migration_pericial_solicita_v1');
+                const migSnap = await migDocRef.get();
+                if (!migSnap.exists) {
+                    const desiredPericial = (window.FGE_SEED && window.FGE_SEED.INITIAL_CATALOGS && window.FGE_SEED.INITIAL_CATALOGS.pericial_solicita) || [];
+                    const legacyToRemove = new Set([
+                        'ANALISIS VIDEOS USB',
+                        'CD´S',
+                        "CD'S",
+                        'CELULAR - DESCRIPCION',
+                        'DESCRIPTIVA CEL',
+                        'EXTRACCION INFO CEL'
+                    ]);
+                    const pSnap = await fbDb.collection('catalog_items').where('category', '==', 'pericial_solicita').get();
+                    const existingMap = new Map();
+                    pSnap.docs.forEach(d => {
+                        const data = d.data();
+                        const norm = normalizeForCompare(data.value);
+                        if (legacyToRemove.has(norm)) {
+                            batch.delete(d.ref);
+                            ops++;
+                        } else {
+                            existingMap.set(norm, d.id);
+                        }
+                    });
+                    const nowIso = new Date().toISOString();
+                    desiredPericial.forEach((val, idx) => {
+                        const clean = String(val).trim().toUpperCase();
+                        const norm = normalizeForCompare(clean);
+                        if (!existingMap.has(norm)) {
+                            const docId = `cat_pericial_solicita_v2_${idx + 1}`;
+                            batch.set(fbDb.collection('catalog_items').doc(docId), {
+                                id: docId,
+                                category: 'pericial_solicita',
+                                value: clean,
+                                valueNormalized: norm,
+                                status: 'approved',
+                                addedByUserId: currentUserCache ? currentUserCache.id : 'system',
+                                addedByName: currentUserCache ? currentUserCache.fullName : 'Sistema FGE',
+                                createdAt: nowIso,
+                                approvedAt: nowIso
+                            });
+                            ops++;
+                        }
+                    });
+                    batch.set(migDocRef, { done: true, migratedAt: nowIso });
+                    ops++;
+                }
+
                 if (ops > 0) await batch.commit();
             } else {
                 const items = (await idbGetAll('catalog_items')).filter(i => i.category === 'ministerios_publicos');
@@ -434,6 +482,47 @@
                         }
                     }
                 }
+                const localMig = await idbGet('meta', 'migration_pericial_solicita_v1');
+                if (!localMig) {
+                    const desiredPericial = (window.FGE_SEED && window.FGE_SEED.INITIAL_CATALOGS && window.FGE_SEED.INITIAL_CATALOGS.pericial_solicita) || [];
+                    const legacyToRemove = new Set([
+                        'ANALISIS VIDEOS USB',
+                        'CD´S',
+                        "CD'S",
+                        'CELULAR - DESCRIPCION',
+                        'DESCRIPTIVA CEL',
+                        'EXTRACCION INFO CEL'
+                    ]);
+                    const pItems = (await idbGetAll('catalog_items')).filter(i => i.category === 'pericial_solicita');
+                    const existingNorms = new Set();
+                    for (const p of pItems) {
+                        const norm = normalizeForCompare(p.value);
+                        if (legacyToRemove.has(norm)) {
+                            await idbDelete('catalog_items', p.id);
+                        } else {
+                            existingNorms.add(norm);
+                        }
+                    }
+                    const nowIso = new Date().toISOString();
+                    for (let idx = 0; idx < desiredPericial.length; idx++) {
+                        const clean = String(desiredPericial[idx]).trim().toUpperCase();
+                        const norm = normalizeForCompare(clean);
+                        if (!existingNorms.has(norm)) {
+                            await idbPut('catalog_items', {
+                                id: `cat_pericial_solicita_v2_${idx + 1}`,
+                                category: 'pericial_solicita',
+                                value: clean,
+                                valueNormalized: norm,
+                                status: 'approved',
+                                addedByUserId: 'admin_infofge_4724',
+                                addedByName: window.FGE_CONFIG ? window.FGE_CONFIG.ADMIN_DISPLAY_NAME : 'Administrador',
+                                createdAt: nowIso,
+                                approvedAt: nowIso
+                            });
+                        }
+                    }
+                    await idbPut('meta', { id: 'migration_pericial_solicita_v1', done: true, migratedAt: nowIso });
+                }
                 const recs = await idbGetAll('records');
                 for (const r of recs) {
                     const curMp = String(r.ministerioPublico || '').trim();
@@ -444,7 +533,7 @@
                 }
             }
         } catch (e) {
-            console.warn('Aviso al limpiar prefijos LIC./AIC. en Ministerios Públicos:', e.message || e);
+            console.warn('Aviso al limpiar catálogos:', e.message || e);
         }
     }
 
@@ -1463,6 +1552,18 @@
 
         const cleanMp = stripMpPrefix(payload.ministerioPublico).toUpperCase();
         const resolvedPerito = await resolvePeritoToAlias(payload.perito);
+        const cleanPericial = String(payload.pericialSolicita).trim().toUpperCase();
+        const isVideoExt = normalizeForCompare(cleanPericial).includes('EXTRACCION') && normalizeForCompare(cleanPericial).includes('VIDEO');
+
+        const horaSalida = isVideoExt ? String(payload.horaSalida || '').trim() : '';
+        const horaLlegada = isVideoExt ? String(payload.horaLlegada || '').trim() : '';
+        if (isVideoExt && ((horaSalida && !horaLlegada) || (!horaSalida && horaLlegada))) {
+            throw new Error('Para Extracción de Videos, captura tanto la Hora de salida como la Hora de llegada.');
+        }
+        const siteDur = (horaSalida && horaLlegada && window.FGEUI && typeof window.FGEUI.calculateSiteDuration === 'function')
+            ? window.FGEUI.calculateSiteDuration(horaSalida, horaLlegada)
+            : { minutes: null, text: '' };
+
         const normalizedPayload = { ...payload, ministerioPublico: cleanMp, perito: resolvedPerito };
 
         // Asegurar que cualquier texto nuevo escrito en listados se adjunte (como pendiente para Admin)
@@ -1482,7 +1583,11 @@
             carpetaInvestigacion: String(payload.carpetaInvestigacion).trim().toUpperCase(),
             fiscalia: String(payload.fiscalia).trim().toUpperCase(),
             ministerioPublico: cleanMp,
-            pericialSolicita: String(payload.pericialSolicita).trim().toUpperCase(),
+            pericialSolicita: cleanPericial,
+            horaSalida,
+            horaLlegada,
+            tiempoSitioMinutos: siteDur.minutes,
+            tiempoSitioTexto: siteDur.text,
             evidencia: String(payload.evidencia).trim().toUpperCase(),
             fechaEntrega: String(payload.fechaEntrega || '').trim(),
             receptor: String(payload.receptor || '').trim().toUpperCase(),
@@ -1626,14 +1731,31 @@
             f.key !== 'custodioRecibeEvidencia'
         );
 
+        const nextPericial = ('pericialSolicita' in updatedFields)
+            ? String(updatedFields.pericialSolicita || '').trim().toUpperCase()
+            : String(rec.pericialSolicita || '').trim().toUpperCase();
+        const isVideoExt = normalizeForCompare(nextPericial).includes('EXTRACCION') && normalizeForCompare(nextPericial).includes('VIDEO');
+
+        const fieldsToCheck = { ...updatedFields };
+        if (!isVideoExt) {
+            fieldsToCheck.horaSalida = '';
+            fieldsToCheck.horaLlegada = '';
+        } else {
+            const hs = ('horaSalida' in fieldsToCheck) ? String(fieldsToCheck.horaSalida || '').trim() : String(rec.horaSalida || '').trim();
+            const hl = ('horaLlegada' in fieldsToCheck) ? String(fieldsToCheck.horaLlegada || '').trim() : String(rec.horaLlegada || '').trim();
+            if ((hs && !hl) || (!hs && hl)) {
+                throw new Error('Para Extracción de Videos, captura tanto la Hora de salida como la Hora de llegada.');
+            }
+        }
+
         const patch = {};
         const diffs = [];
 
         for (const f of editableMeta) {
-            if (!(f.key in updatedFields)) continue;
-            let newVal = String(updatedFields[f.key] || '').trim();
+            if (!(f.key in fieldsToCheck)) continue;
+            let newVal = String(fieldsToCheck[f.key] || '').trim();
             if (f.key === 'ministerioPublico') newVal = stripMpPrefix(newVal);
-            if (f.type !== 'date') newVal = newVal.toUpperCase();
+            if (f.type !== 'date' && f.type !== 'time') newVal = newVal.toUpperCase();
             if (f.key === 'perito' && newVal) newVal = await resolvePeritoToAlias(newVal);
             if (f.required && !newVal) {
                 throw new Error(`El campo obligatorio "${f.label}" no puede quedar vacío.`);
@@ -1656,6 +1778,16 @@
 
         if (diffs.length === 0) {
             throw new Error('No se detectó ningún cambio respecto a los datos actuales.');
+        }
+
+        if ('horaSalida' in patch || 'horaLlegada' in patch || 'pericialSolicita' in patch) {
+            const finalHs = ('horaSalida' in patch) ? patch.horaSalida : (rec.horaSalida || '');
+            const finalHl = ('horaLlegada' in patch) ? patch.horaLlegada : (rec.horaLlegada || '');
+            const dur = (finalHs && finalHl && window.FGEUI && typeof window.FGEUI.calculateSiteDuration === 'function')
+                ? window.FGEUI.calculateSiteDuration(finalHs, finalHl)
+                : { minutes: null, text: '' };
+            patch.tiempoSitioMinutos = dur.minutes;
+            patch.tiempoSitioTexto = dur.text;
         }
 
         // Registrar nuevos valores en catálogos si el usuario escribió uno nuevo en la corrección

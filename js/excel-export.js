@@ -22,7 +22,10 @@
         { header: 'FECHA ENTREGA EVIDENCIAS',            key: 'fechaEntregaEvidencias',  width: 20 },
         { header: 'CUSTODIO /AIC QUE RECIBE EVIDENCIA',  key: 'custodioRecibeEvidencia', width: 26 },
         { header: 'CAPTURADO POR',                       key: 'createdByName',           width: 24 },
-        { header: 'EDICIONES',                           key: 'editCount',               width: 12 }
+        { header: 'EDICIONES',                           key: 'editCount',               width: 12 },
+        { header: 'HORA SALIDA',                         key: 'horaSalida',              width: 14 },
+        { header: 'HORA LLEGADA',                        key: 'horaLlegada',             width: 14 },
+        { header: 'TIEMPO EN SITIO',                     key: 'tiempoSitioTexto',        width: 16 }
     ];
 
     const THIN_BORDER = {
@@ -62,15 +65,15 @@
         titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
         titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
 
-        ws.mergeCells('N1:Q1');
+        ws.mergeCells('N1:T1');
         const legendCell = ws.getCell('N1');
-        legendCell.value = 'EV= EVIDENCIAS   |   S=SI   |   N=NO   |   F=FALTA';
+        legendCell.value = 'EV= EVIDENCIAS   |   S=SI   |   N=NO   |   F=FALTANTE';
         legendCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF78350F' } };
         legendCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFCC99' } };
         legendCell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
         ws.getRow(1).height = 30;
 
-        // Fila 2: Encabezados exactos de las 15 columnas + trazabilidad
+        // Fila 2: Encabezados exactos de las columnas + trazabilidad
         const headerRow = ws.getRow(2);
         EXCEL_COLUMNS.forEach((col, i) => {
             const cell = headerRow.getCell(i + 1);
@@ -83,7 +86,7 @@
         headerRow.height = 30;
 
         // Fila 3: Subtítulo "INFORMATICA"
-        ws.mergeCells('A3:Q3');
+        ws.mergeCells('A3:T3');
         const subCell = ws.getCell('A3');
         subCell.value = 'INFORMATICA — FISCALÍA GENERAL DEL ESTADO DE MORELOS';
         subCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF0F172A' } };
@@ -112,7 +115,10 @@
                 fechaEntregaEvidencias: formatExcelDate(rec.fechaEntregaEvidencias),
                 custodioRecibeEvidencia: rec.custodioRecibeEvidencia || '',
                 createdByName: rec.createdByName || rec.createdByUsername || '',
-                editCount: Number(rec.editCount) || 0
+                editCount: Number(rec.editCount) || 0,
+                horaSalida: rec.horaSalida || '',
+                horaLlegada: rec.horaLlegada || '',
+                tiempoSitioTexto: rec.tiempoSitioTexto || ''
             });
 
             const isEven = idx % 2 === 1;
@@ -121,7 +127,7 @@
                 cell.border = THIN_BORDER;
                 cell.alignment = {
                     vertical: 'middle',
-                    horizontal: (colNumber === 1 || colNumber === 4 || colNumber === 9 || colNumber === 10 || colNumber === 14 || colNumber === 17) ? 'center' : 'left',
+                    horizontal: (colNumber === 1 || colNumber === 4 || colNumber === 9 || colNumber === 10 || colNumber === 14 || colNumber >= 17) ? 'center' : 'left',
                     wrapText: true
                 };
                 if (isEven) {

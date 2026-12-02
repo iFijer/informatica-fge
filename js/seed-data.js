@@ -27,7 +27,9 @@ window.FGE_SEED = {
         { key: 'queSeEntrego',            label: 'Qué se entregó',                       excelHeader: 'QUE SE ENTREGO',                      type: 'catalog',  catalogKey: 'que_se_entrego', required: false },
         { key: 'observaciones',           label: 'Observaciones',                        excelHeader: 'OBSERVACIONES',                       type: 'textarea', required: false },
         { key: 'fechaEntregaEvidencias',  label: 'Fecha entrega Evidencias',             excelHeader: 'FECHA ENTREGA EVIDENCIAS',            type: 'date',     required: false, lockOnceFilled: true },
-        { key: 'custodioRecibeEvidencia', label: 'Custodio / AIC que recibe evidencia',  excelHeader: 'CUSTODIO /AIC QUE RECIBE EVIDENCIA',  type: 'text',     required: false, lockOnceFilled: true }
+        { key: 'custodioRecibeEvidencia', label: 'Custodio / AIC que recibe evidencia',  excelHeader: 'CUSTODIO /AIC QUE RECIBE EVIDENCIA',  type: 'text',     required: false, lockOnceFilled: true },
+        { key: 'horaSalida',              label: 'Hora de salida (Extracción Videos)',   excelHeader: 'HORA SALIDA',                         type: 'time',     required: false },
+        { key: 'horaLlegada',             label: 'Hora de llegada (Extracción Videos)',  excelHeader: 'HORA LLEGADA',                        type: 'time',     required: false }
     ],
     INITIAL_CATALOGS: {
     "ministerios_publicos": [
@@ -73,14 +75,13 @@ window.FGE_SEED = {
         "TURNO"
     ],
     "pericial_solicita": [
-        "ANALISIS VIDEOS USB",
+        "USB",
         "CD",
-        "CD´S",
-        "CELULAR - DESCRIPCION",
-        "DESCRIPTIVA CEL",
-        "EXTRACCIÓN INFO CEL",
         "EXTRACCIÓN VIDEOS",
-        "USB"
+        "DESCRIPTIVA CELULAR",
+        "DESCRIPTIVA COMPUTADORA",
+        "INTROMISIÓN CELULAR",
+        "INTROMISIÓN SIM"
     ],
     "evidencias": [
         "SI",

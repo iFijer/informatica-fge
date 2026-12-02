@@ -704,7 +704,7 @@
                     <td class="font-mono">${esc(r.carpetaInvestigacion)}</td>
                     <td>${esc(r.fiscalia)}</td>
                     <td>${esc(window.FGEUI.stripMpPrefix(r.ministerioPublico))}</td>
-                    <td>${esc(r.pericialSolicita)}</td>
+                    <td>${window.FGEUI.renderPericialWithTime(r)}</td>
                     <td style="text-align:center;">${window.FGEUI.renderEvidenciaBadge(r.evidencia)}</td>
                     <td class="font-mono" style="white-space:nowrap;">${esc(window.FGEUI.formatDateDisplay(r.fechaEntrega))}</td>
                     <td>${r.receptor ? esc(r.receptor) : '<span class="text-muted">—</span>'}</td>

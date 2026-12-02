@@ -211,6 +211,7 @@
         placeholder = 'Buscar o escribir...',
         getItems,
         onManualAdd,
+        onChange = null,
         initialValue = '',
         disabled = false,
         allowManualAdd = true
@@ -295,6 +296,7 @@
                     input.value = selectedValue;
                     input.classList.remove('error');
                     close();
+                    if (typeof onChange === 'function') onChange(selectedValue);
                 });
             });
 
@@ -309,6 +311,7 @@
                         input.value = selectedValue;
                         input.classList.remove('error');
                         close();
+                        if (typeof onChange === 'function') onChange(selectedValue);
                         showToast(`"${selectedValue}" agregado a la lista (pendiente de autorización del administrador).`, 'info');
                     } catch (err) {
                         showToast(err.message || 'No se pudo agregar a la lista.', 'error');
@@ -335,6 +338,7 @@
             input.classList.remove('error');
             if (!isOpen) open();
             else renderOptions(input.value);
+            if (typeof onChange === 'function') onChange(selectedValue);
         });
         input.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') close();
@@ -368,6 +372,7 @@
             setValue: (v) => {
                 selectedValue = v || '';
                 input.value = selectedValue;
+                if (typeof onChange === 'function') onChange(selectedValue);
             },
             setDisabled: (flag) => {
                 input.disabled = !!flag;
@@ -454,6 +459,43 @@
         return raw;
     }
 
+    function isExtraccionVideos(val) {
+        const norm = normalizeText(val);
+        return norm.includes('EXTRACCION') && norm.includes('VIDEO');
+    }
+
+    function calculateSiteDuration(horaSalida, horaLlegada) {
+        const s = String(horaSalida || '').trim();
+        const l = String(horaLlegada || '').trim();
+        const m1 = s.match(/^(\d{1,2}):(\d{2})$/);
+        const m2 = l.match(/^(\d{1,2}):(\d{2})$/);
+        if (!m1 || !m2) return { minutes: null, text: '' };
+        const startMin = parseInt(m1[1], 10) * 60 + parseInt(m1[2], 10);
+        const endMin = parseInt(m2[1], 10) * 60 + parseInt(m2[2], 10);
+        const diff = endMin >= startMin ? (endMin - startMin) : (24 * 60 - startMin + endMin);
+        const h = Math.floor(diff / 60);
+        const min = diff % 60;
+        const text = h > 0
+            ? `${h} h ${String(min).padStart(2, '0')} min`
+            : `${min} min`;
+        return { minutes: diff, text };
+    }
+
+    function renderPericialWithTime(rec) {
+        const base = escapeHtml(rec && rec.pericialSolicita ? rec.pericialSolicita : '');
+        const hs = rec && rec.horaSalida ? String(rec.horaSalida).trim() : '';
+        const hl = rec && rec.horaLlegada ? String(rec.horaLlegada).trim() : '';
+        if (!hs && !hl) return base;
+        const dur = rec.tiempoSitioTexto || calculateSiteDuration(hs, hl).text;
+        const range = (hs && hl) ? `${hs} → ${hl}` : (hs || hl);
+        return `
+            <div>${base}</div>
+            <div class="text-xs font-mono text-cyan mt-1" title="Tiempo en sitio de la diligencia">
+                ⏱ ${escapeHtml(range)}${dur ? ` (${escapeHtml(dur)})` : ''}
+            </div>
+        `;
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
         injectFgeLogo();
         registerOfflineServiceWorker();
@@ -470,6 +512,9 @@
         stripMpPrefix,
         buildPeritoComboItems,
         resolvePeritoAlias,
+        isExtraccionVideos,
+        calculateSiteDuration,
+        renderPericialWithTime,
         showToast,
         getTodayISO,
         formatDateDisplay,

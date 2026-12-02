@@ -53,6 +53,32 @@
         renderTableAndKPIs();
     }
 
+    function updateSiteDurationPreview(prefix) {
+        const hsEl = document.getElementById(`${prefix}HoraSalida`);
+        const hlEl = document.getElementById(`${prefix}HoraLlegada`);
+        const outEl = document.getElementById(`${prefix}TiempoSitio`);
+        if (!hsEl || !hlEl || !outEl) return;
+        const dur = window.FGEUI.calculateSiteDuration(hsEl.value, hlEl.value);
+        outEl.value = dur.text || '';
+    }
+
+    function syncVideoTimeVisibility(prefix, pericialVal) {
+        const box = document.getElementById(`${prefix}ExtraccionTiempoBox`);
+        if (!box) return;
+        const show = window.FGEUI.isExtraccionVideos(pericialVal);
+        box.classList.toggle('hidden', !show);
+        if (!show) {
+            const hs = document.getElementById(`${prefix}HoraSalida`);
+            const hl = document.getElementById(`${prefix}HoraLlegada`);
+            const out = document.getElementById(`${prefix}TiempoSitio`);
+            if (hs) { hs.value = ''; hs.classList.remove('error'); }
+            if (hl) { hl.value = ''; hl.classList.remove('error'); }
+            if (out) out.value = '';
+        } else {
+            updateSiteDurationPreview(prefix);
+        }
+    }
+
     function initCombos() {
         const comboDefs = [
             { containerId: 'comboAddPerito',        inputId: 'addPerito',        cat: 'peritos',              ph: 'Selecciona perito (usuario)...' },
@@ -66,11 +92,13 @@
 
         comboDefs.forEach((def) => {
             const isPerito = def.cat === 'peritos';
+            const isPericial = def.cat === 'pericial_solicita';
             addCombos[def.cat] = window.FGEUI.createSearchableCombo({
                 container: document.getElementById(def.containerId),
                 inputId: def.inputId,
                 placeholder: def.ph,
                 allowManualAdd: !isPerito,
+                onChange: isPericial ? (val) => syncVideoTimeVisibility('add', val) : null,
                 getItems: () => isPerito
                     ? window.FGEUI.buildPeritoComboItems(allUsers)
                     : (catalogsState.byCategory[def.cat] || []),
@@ -97,11 +125,13 @@
 
         corrDefs.forEach((def) => {
             const isPerito = def.cat === 'peritos';
+            const isPericial = def.cat === 'pericial_solicita';
             corrCombos[def.cat] = window.FGEUI.createSearchableCombo({
                 container: document.getElementById(def.containerId),
                 inputId: def.inputId,
                 placeholder: def.ph,
                 allowManualAdd: !isPerito,
+                onChange: isPericial ? (val) => syncVideoTimeVisibility('corr', val) : null,
                 getItems: () => isPerito
                     ? window.FGEUI.buildPeritoComboItems(allUsers)
                     : (catalogsState.byCategory[def.cat] || []),
@@ -204,7 +234,7 @@
                     <td class="font-mono">${esc(r.carpetaInvestigacion)}</td>
                     <td>${esc(r.fiscalia)}</td>
                     <td>${esc(window.FGEUI.stripMpPrefix(r.ministerioPublico))}</td>
-                    <td>${esc(r.pericialSolicita)}</td>
+                    <td>${window.FGEUI.renderPericialWithTime(r)}</td>
                     <td style="text-align:center;">${window.FGEUI.renderEvidenciaBadge(r.evidencia)}</td>
                     <td class="font-mono" style="white-space:nowrap;">${esc(window.FGEUI.formatDateDisplay(r.fechaEntrega))}</td>
                     <td>${r.receptor ? esc(r.receptor) : '<span class="text-muted">—</span>'}</td>
@@ -272,11 +302,15 @@
         document.getElementById('addObservaciones').value = '';
         document.getElementById('addFechaEvidencias').value = '';
         document.getElementById('addCustodio').value = '';
+        document.getElementById('addHoraSalida').value = '';
+        document.getElementById('addHoraLlegada').value = '';
+        document.getElementById('addTiempoSitio').value = '';
 
         Object.values(addCombos).forEach((c) => {
             c.setValue('');
             c.markError(false);
         });
+        syncVideoTimeVisibility('add', '');
         document.querySelectorAll('#addStepForm .form-control').forEach(el => el.classList.remove('error'));
         document.getElementById('addFormError').classList.add('hidden');
 
@@ -294,6 +328,15 @@
         const errBox = document.getElementById('addFormError');
         errBox.classList.add('hidden');
 
+        const pericialVal = addCombos.pericial_solicita.getValue();
+        const isVideoExt = window.FGEUI.isExtraccionVideos(pericialVal);
+        const hsEl = document.getElementById('addHoraSalida');
+        const hlEl = document.getElementById('addHoraLlegada');
+        const horaSalida = isVideoExt ? hsEl.value.trim() : '';
+        const horaLlegada = isVideoExt ? hlEl.value.trim() : '';
+        hsEl.classList.remove('error');
+        hlEl.classList.remove('error');
+
         const payload = {
             numero: document.getElementById('addNumero').value,
             llamado: document.getElementById('addLlamado').value.trim(),
@@ -302,7 +345,9 @@
             carpetaInvestigacion: document.getElementById('addCarpeta').value.trim(),
             fiscalia: addCombos.fiscalias.getValue(),
             ministerioPublico: addCombos.ministerios_publicos.getValue(),
-            pericialSolicita: addCombos.pericial_solicita.getValue(),
+            pericialSolicita: pericialVal,
+            horaSalida,
+            horaLlegada,
             evidencia: addCombos.evidencias.getValue(),
             fechaEntrega: document.getElementById('addFechaEntrega').value.trim(),
             receptor: addCombos.receptores.getValue(),
@@ -337,6 +382,14 @@
             return null;
         }
 
+        if (isVideoExt && ((horaSalida && !horaLlegada) || (!horaSalida && horaLlegada))) {
+            hsEl.classList.toggle('error', !horaSalida);
+            hlEl.classList.toggle('error', !horaLlegada);
+            errBox.textContent = 'Para Extracción de Videos, captura tanto la Hora de salida como la Hora de llegada.';
+            errBox.classList.remove('hidden');
+            return null;
+        }
+
         return payload;
     }
 
@@ -346,6 +399,8 @@
         pendingAddPayload = payload;
 
         const esc = window.FGEUI.escapeHtml;
+        const isVideoExt = window.FGEUI.isExtraccionVideos(payload.pericialSolicita);
+        const siteDur = window.FGEUI.calculateSiteDuration(payload.horaSalida, payload.horaLlegada);
         const rows = [
             ['1. Número (Consecutivo)', `#${payload.numero}`],
             ['2. Llamado', payload.llamado.toUpperCase()],
@@ -355,17 +410,23 @@
             ['6. Fiscalía', payload.fiscalia.toUpperCase()],
             ['7. Ministerio Público', window.FGEUI.stripMpPrefix(payload.ministerioPublico).toUpperCase()],
             ['8. Qué pericial solicita (evidencia)', payload.pericialSolicita.toUpperCase()],
+            ...(isVideoExt ? [[
+                '⏱ Tiempo en sitio (Extracción Videos)',
+                (payload.horaSalida && payload.horaLlegada)
+                    ? `${payload.horaSalida} → ${payload.horaLlegada} (${siteDur.text})`
+                    : 'Sin capturar (puedes completarlo después en Corregir)'
+            ]] : []),
             ['9. Evidencia', payload.evidencia.toUpperCase()],
             ['10. Fecha de entrega (Dictamen)', payload.fechaEntrega ? window.FGEUI.formatDateDisplay(payload.fechaEntrega) : 'Sin capturar (opcional)'],
             ['11. Receptor', payload.receptor ? payload.receptor.toUpperCase() : 'Sin capturar (opcional)'],
             ['12. Qué se entregó', payload.queSeEntrego ? payload.queSeEntrego.toUpperCase() : 'Sin capturar (opcional)'],
-            ['13. Observaciones', payload.observaciones ? payload.observaciones.toUpperCase() : 'Sin capturar (opcional)'],
+            ['13. Observaciones', payload.observaciones ? payload.observaciones.toUpperCase() : 'Sin capturar (opcional)', true],
             ['14. Fecha entrega Evidencias', payload.fechaEntregaEvidencias ? `🔒 ${window.FGEUI.formatDateDisplay(payload.fechaEntregaEvidencias)} (Se bloqueará definitivamente)` : 'Vacío (editable después una sola vez)'],
             ['15. Custodio / AIC que recibe', payload.custodioRecibeEvidencia ? `🔒 ${payload.custodioRecibeEvidencia.toUpperCase()} (Se bloqueará definitivamente)` : 'Vacío (editable después una sola vez)']
         ];
 
-        document.getElementById('addConfirmSummaryGrid').innerHTML = rows.map(([k, v], i) => `
-            <div class="summary-item ${i === 12 ? 'col-span-full' : ''}">
+        document.getElementById('addConfirmSummaryGrid').innerHTML = rows.map(([k, v, fullSpan]) => `
+            <div class="summary-item ${fullSpan ? 'col-span-full' : ''}">
                 <div class="summary-item-label">${esc(k)}</div>
                 <div class="summary-item-value">${esc(v)}</div>
             </div>
@@ -471,6 +532,9 @@
         corrCombos.fiscalias.setValue(rec.fiscalia || '');
         corrCombos.ministerios_publicos.setValue(window.FGEUI.stripMpPrefix(rec.ministerioPublico || ''));
         corrCombos.pericial_solicita.setValue(rec.pericialSolicita || '');
+        document.getElementById('corrHoraSalida').value = rec.horaSalida || '';
+        document.getElementById('corrHoraLlegada').value = rec.horaLlegada || '';
+        syncVideoTimeVisibility('corr', rec.pericialSolicita || '');
         corrCombos.evidencias.setValue(rec.evidencia || '');
         document.getElementById('corrFechaEntrega').value = rec.fechaEntrega || '';
         corrCombos.receptores.setValue(rec.receptor || '');
@@ -491,6 +555,8 @@
         const btn = document.getElementById('btnApplyCorrection');
         btn.disabled = true;
         try {
+            const pericialVal = corrCombos.pericial_solicita.getValue();
+            const isVideoExt = window.FGEUI.isExtraccionVideos(pericialVal);
             const res = await window.FGEDB.correctRecordFields(activeCorrectionRecord.id, {
                 llamado: document.getElementById('corrLlamado').value.trim(),
                 perito: corrCombos.peritos.getValue(),
@@ -498,7 +564,9 @@
                 carpetaInvestigacion: document.getElementById('corrCarpeta').value.trim(),
                 fiscalia: corrCombos.fiscalias.getValue(),
                 ministerioPublico: corrCombos.ministerios_publicos.getValue(),
-                pericialSolicita: corrCombos.pericial_solicita.getValue(),
+                pericialSolicita: pericialVal,
+                horaSalida: isVideoExt ? document.getElementById('corrHoraSalida').value.trim() : '',
+                horaLlegada: isVideoExt ? document.getElementById('corrHoraLlegada').value.trim() : '',
                 evidencia: corrCombos.evidencias.getValue(),
                 fechaEntrega: document.getElementById('corrFechaEntrega').value.trim(),
                 receptor: corrCombos.receptores.getValue(),
@@ -733,6 +801,21 @@
         });
 
         // Modal Agregar 2 pasos
+        ['addHoraSalida', 'addHoraLlegada'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('input', () => updateSiteDurationPreview('add'));
+                el.addEventListener('change', () => updateSiteDurationPreview('add'));
+            }
+        });
+        ['corrHoraSalida', 'corrHoraLlegada'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('input', () => updateSiteDurationPreview('corr'));
+                el.addEventListener('change', () => updateSiteDurationPreview('corr'));
+            }
+        });
+
         document.getElementById('btnValidateBeforeSave').addEventListener('click', showAddConfirmStep);
         document.getElementById('btnBackToAddForm').addEventListener('click', () => {
             document.getElementById('addStepConfirm').classList.add('hidden');
