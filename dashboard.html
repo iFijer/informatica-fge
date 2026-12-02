@@ -296,6 +296,39 @@
                         <div id="comboAddPericial"></div>
                     </div>
 
+                    <!-- Horario condicional para Extracción Videos (tiempo en sitio) -->
+                    <div id="addExtraccionTiempoBox" class="col-span-full hidden" style="background: rgba(6, 182, 212, 0.09); border: 1px solid rgba(34, 211, 238, 0.4); border-radius: 0.65rem; padding: 0.85rem 1rem;">
+                        <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+                            <strong class="text-sm text-cyan" style="text-transform:uppercase; letter-spacing:0.05em;">
+                                ⏱ Tiempo en sitio — Extracción de Videos
+                            </strong>
+                            <span class="text-xs text-muted">Registra la hora de salida y llegada para contabilizar el tiempo de la diligencia</span>
+                        </div>
+                        <div class="form-grid-3">
+                            <div class="form-group">
+                                <label class="form-label" for="addHoraSalida">
+                                    <span>Hora de salida</span>
+                                    <span class="opt-tag">Diligencia</span>
+                                </label>
+                                <input type="time" id="addHoraSalida" class="form-control font-mono">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="addHoraLlegada">
+                                    <span>Hora de llegada</span>
+                                    <span class="opt-tag">Diligencia</span>
+                                </label>
+                                <input type="time" id="addHoraLlegada" class="form-control font-mono">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="addTiempoSitio">
+                                    <span>Tiempo en sitio</span>
+                                    <span class="badge badge-cyan" style="font-size:0.64rem;">Auto</span>
+                                </label>
+                                <input type="text" id="addTiempoSitio" class="form-control font-mono font-bold" readonly placeholder="Se calcula automáticamente">
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- 9. Evidencia (Listado) -->
                     <div class="form-group">
                         <label class="form-label">
@@ -490,6 +523,28 @@
                     <div class="form-group">
                         <label class="form-label">Qué pericial solicita <span class="req-star">*</span></label>
                         <div id="comboCorrPericial"></div>
+                    </div>
+                    <div id="corrExtraccionTiempoBox" class="col-span-full hidden" style="background: rgba(6, 182, 212, 0.09); border: 1px solid rgba(34, 211, 238, 0.4); border-radius: 0.65rem; padding: 0.85rem 1rem;">
+                        <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+                            <strong class="text-sm text-cyan" style="text-transform:uppercase; letter-spacing:0.05em;">
+                                ⏱ Tiempo en sitio — Extracción de Videos
+                            </strong>
+                            <span class="text-xs text-muted">Captura o actualiza la hora de salida y llegada de la diligencia</span>
+                        </div>
+                        <div class="form-grid-3">
+                            <div class="form-group">
+                                <label class="form-label" for="corrHoraSalida">Hora de salida</label>
+                                <input type="time" id="corrHoraSalida" class="form-control font-mono">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="corrHoraLlegada">Hora de llegada</label>
+                                <input type="time" id="corrHoraLlegada" class="form-control font-mono">
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="corrTiempoSitio">Tiempo en sitio</label>
+                                <input type="text" id="corrTiempoSitio" class="form-control font-mono font-bold" readonly placeholder="Se calcula automáticamente">
+                            </div>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label class="form-label">Evidencia <span class="req-star">*</span></label>
