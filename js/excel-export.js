@@ -25,7 +25,9 @@
         { header: 'EDICIONES',                           key: 'editCount',               width: 12 },
         { header: 'HORA SALIDA',                         key: 'horaSalida',              width: 14 },
         { header: 'HORA LLEGADA',                        key: 'horaLlegada',             width: 14 },
-        { header: 'TIEMPO EN SITIO',                     key: 'tiempoSitioTexto',        width: 16 }
+        { header: 'TIEMPO EN SITIO',                     key: 'tiempoSitioTexto',        width: 16 },
+        { header: 'EVIDENCIA A ENTREGAR',                key: 'evidenciaEntregar',       width: 20 },
+        { header: 'CANTIDAD EVIDENCIA',                  key: 'evidenciaEntregarCantidad', width: 18 }
     ];
 
     const THIN_BORDER = {
@@ -65,7 +67,7 @@
         titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0F172A' } };
         titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
 
-        ws.mergeCells('N1:T1');
+        ws.mergeCells('N1:V1');
         const legendCell = ws.getCell('N1');
         legendCell.value = 'EV= EVIDENCIAS   |   S=SI   |   N=NO   |   F=FALTANTE';
         legendCell.font = { name: 'Calibri', size: 10, bold: true, color: { argb: 'FF78350F' } };
@@ -86,7 +88,7 @@
         headerRow.height = 30;
 
         // Fila 3: Subtítulo "INFORMATICA"
-        ws.mergeCells('A3:T3');
+        ws.mergeCells('A3:V3');
         const subCell = ws.getCell('A3');
         subCell.value = 'INFORMATICA — FISCALÍA GENERAL DEL ESTADO DE MORELOS';
         subCell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FF0F172A' } };
@@ -118,7 +120,9 @@
                 editCount: Number(rec.editCount) || 0,
                 horaSalida: rec.horaSalida || '',
                 horaLlegada: rec.horaLlegada || '',
-                tiempoSitioTexto: rec.tiempoSitioTexto || ''
+                tiempoSitioTexto: rec.tiempoSitioTexto || '',
+                evidenciaEntregar: rec.evidenciaEntregar || '',
+                evidenciaEntregarCantidad: rec.evidenciaEntregar ? (Number(rec.evidenciaEntregarCantidad) || 1) : ''
             });
 
             const isEven = idx % 2 === 1;

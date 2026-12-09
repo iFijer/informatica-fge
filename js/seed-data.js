@@ -29,7 +29,9 @@ window.FGE_SEED = {
         { key: 'fechaEntregaEvidencias',  label: 'Fecha entrega Evidencias',             excelHeader: 'FECHA ENTREGA EVIDENCIAS',            type: 'date',     required: false, lockOnceFilled: true },
         { key: 'custodioRecibeEvidencia', label: 'Custodio / AIC que recibe evidencia',  excelHeader: 'CUSTODIO /AIC QUE RECIBE EVIDENCIA',  type: 'text',     required: false, lockOnceFilled: true },
         { key: 'horaSalida',              label: 'Hora de salida (Extracción Videos)',   excelHeader: 'HORA SALIDA',                         type: 'time',     required: false },
-        { key: 'horaLlegada',             label: 'Hora de llegada (Extracción Videos)',  excelHeader: 'HORA LLEGADA',                        type: 'time',     required: false }
+        { key: 'horaLlegada',             label: 'Hora de llegada (Extracción Videos)',  excelHeader: 'HORA LLEGADA',                        type: 'time',     required: false },
+        { key: 'evidenciaEntregar',       label: 'Evidencia a entregar (CD / DVD / USB)',excelHeader: 'EVIDENCIA A ENTREGAR',                type: 'text',     required: false },
+        { key: 'evidenciaEntregarCantidad', label: 'Cantidad evidencia a entregar',      excelHeader: 'CANTIDAD EVIDENCIA',                  type: 'number',   required: false }
     ],
     INITIAL_CATALOGS: {
     "ministerios_publicos": [
