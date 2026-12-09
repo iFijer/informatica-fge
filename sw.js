@@ -3,7 +3,7 @@
    Precachea todas las páginas, estilos, fuentes locales y librerías vendor
    ========================================================================== */
 
-const CACHE_NAME = 'fge-informatica-offline-v9';
+const CACHE_NAME = 'fge-informatica-offline-v10';
 const ASSETS_TO_CACHE = [
     './',
     './index.html',

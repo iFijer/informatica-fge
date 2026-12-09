@@ -365,6 +365,37 @@
                         <div id="comboAddQueSeEntrego"></div>
                     </div>
 
+                    <!-- Evidencia a entregar condicional cuando se selecciona Dictamen o Informe -->
+                    <div id="addEvidenciaEntregarBox" class="col-span-full hidden" style="background: rgba(16, 185, 129, 0.09); border: 1px solid rgba(52, 211, 153, 0.42); border-radius: 0.65rem; padding: 0.85rem 1rem;">
+                        <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+                            <strong class="text-sm text-emerald" style="text-transform:uppercase; letter-spacing:0.05em;">
+                                📦 Evidencia a Entregar — Dictamen / Informe
+                            </strong>
+                            <span class="text-xs text-muted">Selecciona el medio de entrega (CD, DVD o USB) y la cantidad</span>
+                        </div>
+                        <div class="form-grid-2">
+                            <div class="form-group">
+                                <label class="form-label" for="addEvidenciaEntregar">
+                                    <span>Evidencia a entregar</span>
+                                    <span class="opt-tag">CD / DVD / USB</span>
+                                </label>
+                                <select id="addEvidenciaEntregar" class="form-control">
+                                    <option value="">Selecciona medio (CD, DVD, USB)...</option>
+                                    <option value="CD">CD</option>
+                                    <option value="DVD">DVD</option>
+                                    <option value="USB">USB</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="addEvidenciaEntregarCantidad">
+                                    <span>Cantidad</span>
+                                    <span class="opt-tag">Mínimo 1</span>
+                                </label>
+                                <input type="number" id="addEvidenciaEntregarCantidad" class="form-control font-mono font-bold" min="1" step="1" value="1">
+                            </div>
+                        </div>
+                    </div>
+
                     <!-- 13. Observaciones (Manual, No obligatorio) -->
                     <div class="form-group col-span-full">
                         <label class="form-label" for="addObservaciones">
@@ -561,6 +592,29 @@
                     <div class="form-group">
                         <label class="form-label">Qué se entregó <span class="opt-tag">Opcional</span></label>
                         <div id="comboCorrQueSeEntrego"></div>
+                    </div>
+                    <div id="corrEvidenciaEntregarBox" class="col-span-full hidden" style="background: rgba(16, 185, 129, 0.09); border: 1px solid rgba(52, 211, 153, 0.42); border-radius: 0.65rem; padding: 0.85rem 1rem;">
+                        <div class="flex items-center justify-between flex-wrap gap-2 mb-2">
+                            <strong class="text-sm text-emerald" style="text-transform:uppercase; letter-spacing:0.05em;">
+                                📦 Evidencia a Entregar — Dictamen / Informe
+                            </strong>
+                            <span class="text-xs text-muted">Selecciona el medio de entrega (CD, DVD o USB) y la cantidad</span>
+                        </div>
+                        <div class="form-grid-2">
+                            <div class="form-group">
+                                <label class="form-label" for="corrEvidenciaEntregar">Evidencia a entregar</label>
+                                <select id="corrEvidenciaEntregar" class="form-control">
+                                    <option value="">Selecciona medio (CD, DVD, USB)...</option>
+                                    <option value="CD">CD</option>
+                                    <option value="DVD">DVD</option>
+                                    <option value="USB">USB</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label class="form-label" for="corrEvidenciaEntregarCantidad">Cantidad</label>
+                                <input type="number" id="corrEvidenciaEntregarCantidad" class="form-control font-mono font-bold" min="1" step="1" value="1">
+                            </div>
+                        </div>
                     </div>
                     <div class="form-group col-span-full">
                         <label class="form-label">Observaciones <span class="opt-tag">Opcional</span></label>

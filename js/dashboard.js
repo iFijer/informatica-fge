@@ -79,6 +79,22 @@
         }
     }
 
+    function syncDeliveryMediaVisibility(prefix, entregaVal) {
+        const box = document.getElementById(`${prefix}EvidenciaEntregarBox`);
+        if (!box) return;
+        const show = window.FGEUI.isDictamenOrInforme(entregaVal);
+        box.classList.toggle('hidden', !show);
+        const mediaEl = document.getElementById(`${prefix}EvidenciaEntregar`);
+        const qtyEl = document.getElementById(`${prefix}EvidenciaEntregarCantidad`);
+        if (!show) {
+            if (mediaEl) { mediaEl.value = ''; mediaEl.classList.remove('error'); }
+            if (qtyEl) { qtyEl.value = '1'; qtyEl.classList.remove('error'); }
+        } else if (qtyEl) {
+            const parsed = parseInt(qtyEl.value, 10);
+            if (isNaN(parsed) || parsed < 1) qtyEl.value = '1';
+        }
+    }
+
     function initCombos() {
         const comboDefs = [
             { containerId: 'comboAddPerito',        inputId: 'addPerito',        cat: 'peritos',              ph: 'Selecciona perito (usuario)...' },
@@ -93,12 +109,15 @@
         comboDefs.forEach((def) => {
             const isPerito = def.cat === 'peritos';
             const isPericial = def.cat === 'pericial_solicita';
+            const isEntrega = def.cat === 'que_se_entrego';
             addCombos[def.cat] = window.FGEUI.createSearchableCombo({
                 container: document.getElementById(def.containerId),
                 inputId: def.inputId,
                 placeholder: def.ph,
                 allowManualAdd: !isPerito,
-                onChange: isPericial ? (val) => syncVideoTimeVisibility('add', val) : null,
+                onChange: isPericial
+                    ? (val) => syncVideoTimeVisibility('add', val)
+                    : (isEntrega ? (val) => syncDeliveryMediaVisibility('add', val) : null),
                 getItems: () => isPerito
                     ? window.FGEUI.buildPeritoComboItems(allUsers)
                     : (catalogsState.byCategory[def.cat] || []),
@@ -126,12 +145,15 @@
         corrDefs.forEach((def) => {
             const isPerito = def.cat === 'peritos';
             const isPericial = def.cat === 'pericial_solicita';
+            const isEntrega = def.cat === 'que_se_entrego';
             corrCombos[def.cat] = window.FGEUI.createSearchableCombo({
                 container: document.getElementById(def.containerId),
                 inputId: def.inputId,
                 placeholder: def.ph,
                 allowManualAdd: !isPerito,
-                onChange: isPericial ? (val) => syncVideoTimeVisibility('corr', val) : null,
+                onChange: isPericial
+                    ? (val) => syncVideoTimeVisibility('corr', val)
+                    : (isEntrega ? (val) => syncDeliveryMediaVisibility('corr', val) : null),
                 getItems: () => isPerito
                     ? window.FGEUI.buildPeritoComboItems(allUsers)
                     : (catalogsState.byCategory[def.cat] || []),
@@ -238,7 +260,7 @@
                     <td style="text-align:center;">${window.FGEUI.renderEvidenciaBadge(r.evidencia)}</td>
                     <td class="font-mono" style="white-space:nowrap;">${esc(window.FGEUI.formatDateDisplay(r.fechaEntrega))}</td>
                     <td>${r.receptor ? esc(r.receptor) : '<span class="text-muted">—</span>'}</td>
-                    <td>${window.FGEUI.renderEntregaBadge(r.queSeEntrego)}</td>
+                    <td>${window.FGEUI.renderEntregaWithMedia(r)}</td>
                     <td class="cell-obs">${r.observaciones ? esc(r.observaciones) : '<span class="text-muted">—</span>'}</td>
                     <td class="font-mono" style="white-space:nowrap;">
                         ${r.fechaEntregaEvidencias
@@ -305,12 +327,15 @@
         document.getElementById('addHoraSalida').value = '';
         document.getElementById('addHoraLlegada').value = '';
         document.getElementById('addTiempoSitio').value = '';
+        document.getElementById('addEvidenciaEntregar').value = '';
+        document.getElementById('addEvidenciaEntregarCantidad').value = '1';
 
         Object.values(addCombos).forEach((c) => {
             c.setValue('');
             c.markError(false);
         });
         syncVideoTimeVisibility('add', '');
+        syncDeliveryMediaVisibility('add', '');
         document.querySelectorAll('#addStepForm .form-control').forEach(el => el.classList.remove('error'));
         document.getElementById('addFormError').classList.add('hidden');
 
@@ -337,6 +362,15 @@
         hsEl.classList.remove('error');
         hlEl.classList.remove('error');
 
+        const entregoVal = addCombos.que_se_entrego.getValue();
+        const isDictInf = window.FGEUI.isDictamenOrInforme(entregoVal);
+        const mediaEl = document.getElementById('addEvidenciaEntregar');
+        const qtyEl = document.getElementById('addEvidenciaEntregarCantidad');
+        const evidenciaEntregar = isDictInf ? mediaEl.value.trim() : '';
+        const rawQty = isDictInf ? qtyEl.value.trim() : '';
+        mediaEl.classList.remove('error');
+        qtyEl.classList.remove('error');
+
         const payload = {
             numero: document.getElementById('addNumero').value,
             llamado: document.getElementById('addLlamado').value.trim(),
@@ -351,7 +385,9 @@
             evidencia: addCombos.evidencias.getValue(),
             fechaEntrega: document.getElementById('addFechaEntrega').value.trim(),
             receptor: addCombos.receptores.getValue(),
-            queSeEntrego: addCombos.que_se_entrego.getValue(),
+            queSeEntrego: entregoVal,
+            evidenciaEntregar,
+            evidenciaEntregarCantidad: evidenciaEntregar ? rawQty : '',
             observaciones: document.getElementById('addObservaciones').value.trim(),
             fechaEntregaEvidencias: document.getElementById('addFechaEvidencias').value.trim(),
             custodioRecibeEvidencia: document.getElementById('addCustodio').value.trim()
@@ -390,6 +426,17 @@
             return null;
         }
 
+        if (isDictInf && evidenciaEntregar) {
+            const qtyNum = parseInt(rawQty, 10);
+            if (isNaN(qtyNum) || qtyNum < 1) {
+                qtyEl.classList.add('error');
+                errBox.textContent = 'La cantidad de Evidencia a entregar debe ser al menos 1.';
+                errBox.classList.remove('hidden');
+                return null;
+            }
+            payload.evidenciaEntregarCantidad = qtyNum;
+        }
+
         return payload;
     }
 
@@ -401,6 +448,7 @@
         const esc = window.FGEUI.escapeHtml;
         const isVideoExt = window.FGEUI.isExtraccionVideos(payload.pericialSolicita);
         const siteDur = window.FGEUI.calculateSiteDuration(payload.horaSalida, payload.horaLlegada);
+        const isDictInf = window.FGEUI.isDictamenOrInforme(payload.queSeEntrego);
         const rows = [
             ['1. Número (Consecutivo)', `#${payload.numero}`],
             ['2. Llamado', payload.llamado.toUpperCase()],
@@ -420,6 +468,12 @@
             ['10. Fecha de entrega (Dictamen)', payload.fechaEntrega ? window.FGEUI.formatDateDisplay(payload.fechaEntrega) : 'Sin capturar (opcional)'],
             ['11. Receptor', payload.receptor ? payload.receptor.toUpperCase() : 'Sin capturar (opcional)'],
             ['12. Qué se entregó', payload.queSeEntrego ? payload.queSeEntrego.toUpperCase() : 'Sin capturar (opcional)'],
+            ...(isDictInf ? [[
+                '📦 Evidencia a entregar',
+                payload.evidenciaEntregar
+                    ? `${payload.evidenciaEntregarCantidad || 1} ${payload.evidenciaEntregar.toUpperCase()}`
+                    : 'Sin medio físico (opcional)'
+            ]] : []),
             ['13. Observaciones', payload.observaciones ? payload.observaciones.toUpperCase() : 'Sin capturar (opcional)', true],
             ['14. Fecha entrega Evidencias', payload.fechaEntregaEvidencias ? `🔒 ${window.FGEUI.formatDateDisplay(payload.fechaEntregaEvidencias)} (Se bloqueará definitivamente)` : 'Vacío (editable después una sola vez)'],
             ['15. Custodio / AIC que recibe', payload.custodioRecibeEvidencia ? `🔒 ${payload.custodioRecibeEvidencia.toUpperCase()} (Se bloqueará definitivamente)` : 'Vacío (editable después una sola vez)']
@@ -539,6 +593,11 @@
         document.getElementById('corrFechaEntrega').value = rec.fechaEntrega || '';
         corrCombos.receptores.setValue(rec.receptor || '');
         corrCombos.que_se_entrego.setValue(rec.queSeEntrego || '');
+        document.getElementById('corrEvidenciaEntregar').value = rec.evidenciaEntregar || '';
+        document.getElementById('corrEvidenciaEntregarCantidad').value = (rec.evidenciaEntregar && Number(rec.evidenciaEntregarCantidad) >= 1)
+            ? String(rec.evidenciaEntregarCantidad)
+            : '1';
+        syncDeliveryMediaVisibility('corr', rec.queSeEntrego || '');
         document.getElementById('corrObservaciones').value = rec.observaciones || '';
         document.getElementById('corrReason').value = '';
         document.getElementById('corrModalError').classList.add('hidden');
@@ -557,6 +616,10 @@
         try {
             const pericialVal = corrCombos.pericial_solicita.getValue();
             const isVideoExt = window.FGEUI.isExtraccionVideos(pericialVal);
+            const entregoVal = corrCombos.que_se_entrego.getValue();
+            const isDictInf = window.FGEUI.isDictamenOrInforme(entregoVal);
+            const mediaVal = isDictInf ? document.getElementById('corrEvidenciaEntregar').value.trim() : '';
+            const qtyVal = (isDictInf && mediaVal) ? document.getElementById('corrEvidenciaEntregarCantidad').value.trim() : '';
             const res = await window.FGEDB.correctRecordFields(activeCorrectionRecord.id, {
                 llamado: document.getElementById('corrLlamado').value.trim(),
                 perito: corrCombos.peritos.getValue(),
@@ -570,7 +633,9 @@
                 evidencia: corrCombos.evidencias.getValue(),
                 fechaEntrega: document.getElementById('corrFechaEntrega').value.trim(),
                 receptor: corrCombos.receptores.getValue(),
-                queSeEntrego: corrCombos.que_se_entrego.getValue(),
+                queSeEntrego: entregoVal,
+                evidenciaEntregar: mediaVal,
+                evidenciaEntregarCantidad: qtyVal,
                 observaciones: document.getElementById('corrObservaciones').value.trim()
             }, reason);
 
@@ -813,6 +878,16 @@
             if (el) {
                 el.addEventListener('input', () => updateSiteDurationPreview('corr'));
                 el.addEventListener('change', () => updateSiteDurationPreview('corr'));
+            }
+        });
+        ['addEvidenciaEntregarCantidad', 'corrEvidenciaEntregarCantidad'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.addEventListener('blur', () => {
+                    const n = parseInt(el.value, 10);
+                    if (isNaN(n) || n < 1) el.value = '1';
+                    else el.value = String(n);
+                });
             }
         });
 

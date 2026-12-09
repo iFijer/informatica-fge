@@ -708,7 +708,7 @@
                     <td style="text-align:center;">${window.FGEUI.renderEvidenciaBadge(r.evidencia)}</td>
                     <td class="font-mono" style="white-space:nowrap;">${esc(window.FGEUI.formatDateDisplay(r.fechaEntrega))}</td>
                     <td>${r.receptor ? esc(r.receptor) : '<span class="text-muted">—</span>'}</td>
-                    <td>${window.FGEUI.renderEntregaBadge(r.queSeEntrego)}</td>
+                    <td>${window.FGEUI.renderEntregaWithMedia(r)}</td>
                     <td class="cell-obs">${r.observaciones ? esc(r.observaciones) : '<span class="text-muted">—</span>'}</td>
                     <td class="font-mono" style="white-space:nowrap;">${r.fechaEntregaEvidencias ? '🔒 ' + esc(window.FGEUI.formatDateDisplay(r.fechaEntregaEvidencias)) : '—'}</td>
                     <td>${r.custodioRecibeEvidencia ? '🔒 ' + esc(r.custodioRecibeEvidencia) : '—'}</td>

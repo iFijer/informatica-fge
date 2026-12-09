@@ -496,6 +496,25 @@
         `;
     }
 
+    function isDictamenOrInforme(val) {
+        const norm = normalizeText(val);
+        return norm.includes('DICTAMEN') || norm.includes('INFORME');
+    }
+
+    function renderEntregaWithMedia(rec) {
+        const badge = renderEntregaBadge(rec && rec.queSeEntrego ? rec.queSeEntrego : '');
+        const media = rec && rec.evidenciaEntregar ? String(rec.evidenciaEntregar).trim().toUpperCase() : '';
+        if (!media) return badge;
+        const qtyNum = parseInt(rec.evidenciaEntregarCantidad, 10);
+        const qty = (!isNaN(qtyNum) && qtyNum >= 1) ? qtyNum : 1;
+        return `
+            <div>${badge}</div>
+            <div class="text-xs font-mono text-cyan mt-1" title="Evidencia a entregar">
+                📦 ${qty} ${escapeHtml(media)}
+            </div>
+        `;
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
         injectFgeLogo();
         registerOfflineServiceWorker();
@@ -515,6 +534,8 @@
         isExtraccionVideos,
         calculateSiteDuration,
         renderPericialWithTime,
+        isDictamenOrInforme,
+        renderEntregaWithMedia,
         showToast,
         getTodayISO,
         formatDateDisplay,

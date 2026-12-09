@@ -1564,6 +1564,19 @@
             ? window.FGEUI.calculateSiteDuration(horaSalida, horaLlegada)
             : { minutes: null, text: '' };
 
+        const cleanQueSeEntrego = String(payload.queSeEntrego || '').trim().toUpperCase();
+        const normEntrego = normalizeForCompare(cleanQueSeEntrego);
+        const isDictInf = normEntrego.includes('DICTAMEN') || normEntrego.includes('INFORME');
+        const evidenciaEntregar = isDictInf ? String(payload.evidenciaEntregar || '').trim().toUpperCase() : '';
+        let evidenciaEntregarCantidad = null;
+        if (evidenciaEntregar) {
+            const parsedQty = parseInt(payload.evidenciaEntregarCantidad, 10);
+            if (isNaN(parsedQty) || parsedQty < 1) {
+                throw new Error('La cantidad de "Evidencia a entregar" debe ser al menos 1.');
+            }
+            evidenciaEntregarCantidad = parsedQty;
+        }
+
         const normalizedPayload = { ...payload, ministerioPublico: cleanMp, perito: resolvedPerito };
 
         // Asegurar que cualquier texto nuevo escrito en listados se adjunte (como pendiente para Admin)
@@ -1591,7 +1604,9 @@
             evidencia: String(payload.evidencia).trim().toUpperCase(),
             fechaEntrega: String(payload.fechaEntrega || '').trim(),
             receptor: String(payload.receptor || '').trim().toUpperCase(),
-            queSeEntrego: String(payload.queSeEntrego || '').trim().toUpperCase(),
+            queSeEntrego: cleanQueSeEntrego,
+            evidenciaEntregar,
+            evidenciaEntregarCantidad,
             observaciones: String(payload.observaciones || '').trim().toUpperCase(),
             fechaEntregaEvidencias: fechaEv,
             custodioRecibeEvidencia: custodioEv.toUpperCase(),
@@ -1748,21 +1763,49 @@
             }
         }
 
+        const nextEntrego = ('queSeEntrego' in updatedFields)
+            ? String(updatedFields.queSeEntrego || '').trim().toUpperCase()
+            : String(rec.queSeEntrego || '').trim().toUpperCase();
+        const normEntrego = normalizeForCompare(nextEntrego);
+        const isDictInf = normEntrego.includes('DICTAMEN') || normEntrego.includes('INFORME');
+        if (!isDictInf) {
+            fieldsToCheck.evidenciaEntregar = '';
+            fieldsToCheck.evidenciaEntregarCantidad = '';
+        } else {
+            const nextMedia = ('evidenciaEntregar' in fieldsToCheck)
+                ? String(fieldsToCheck.evidenciaEntregar || '').trim().toUpperCase()
+                : String(rec.evidenciaEntregar || '').trim().toUpperCase();
+            if (!nextMedia) {
+                fieldsToCheck.evidenciaEntregar = '';
+                fieldsToCheck.evidenciaEntregarCantidad = '';
+            } else {
+                const rawQty = ('evidenciaEntregarCantidad' in fieldsToCheck)
+                    ? fieldsToCheck.evidenciaEntregarCantidad
+                    : (rec.evidenciaEntregarCantidad || 1);
+                const parsedQty = parseInt(rawQty, 10);
+                if (isNaN(parsedQty) || parsedQty < 1) {
+                    throw new Error('La cantidad de "Evidencia a entregar" debe ser al menos 1.');
+                }
+                fieldsToCheck.evidenciaEntregar = nextMedia;
+                fieldsToCheck.evidenciaEntregarCantidad = String(parsedQty);
+            }
+        }
+
         const patch = {};
         const diffs = [];
 
         for (const f of editableMeta) {
             if (!(f.key in fieldsToCheck)) continue;
-            let newVal = String(fieldsToCheck[f.key] || '').trim();
+            let newVal = String(fieldsToCheck[f.key] === null || fieldsToCheck[f.key] === undefined ? '' : fieldsToCheck[f.key]).trim();
             if (f.key === 'ministerioPublico') newVal = stripMpPrefix(newVal);
-            if (f.type !== 'date' && f.type !== 'time') newVal = newVal.toUpperCase();
+            if (f.type !== 'date' && f.type !== 'time' && f.type !== 'number') newVal = newVal.toUpperCase();
             if (f.key === 'perito' && newVal) newVal = await resolvePeritoToAlias(newVal);
             if (f.required && !newVal) {
                 throw new Error(`El campo obligatorio "${f.label}" no puede quedar vacío.`);
             }
-            const oldVal = String(rec[f.key] || '').trim();
+            const oldVal = String(rec[f.key] === null || rec[f.key] === undefined ? '' : rec[f.key]).trim();
             if (newVal !== oldVal) {
-                patch[f.key] = newVal;
+                patch[f.key] = (f.type === 'number') ? (newVal ? parseInt(newVal, 10) : null) : newVal;
                 diffs.push({
                     recordId: rec.id,
                     recordNumero: rec.numero,
