@@ -4,11 +4,26 @@
 
 (function () {
     async function bootstrapLogin() {
-        const { user } = await window.FGEDB.init();
+        const initRes = await window.FGEDB.init();
+        const user = initRes ? initRes.user : null;
         window.FGEUI.updateConnectionBadge('connectionStatusPill');
 
-        // Verificar si llegó un enlace de restablecimiento de contraseña (?resetToken=...)
         const params = new URLSearchParams(window.location.search);
+        if (params.get('expired') === '1' || (initRes && initRes.expired)) {
+            const errBox = document.getElementById('loginErrorBox');
+            if (errBox) {
+                errBox.textContent = 'Tu sesión se cerró automáticamente tras 1 hora de inactividad. Inicia sesión nuevamente.';
+                errBox.classList.remove('hidden');
+            }
+            window.FGEUI.showToast('Sesión cerrada por 1 hora de inactividad.', 'warning');
+            if (params.get('expired') === '1' && window.history && window.history.replaceState) {
+                params.delete('expired');
+                const qs = params.toString();
+                window.history.replaceState({}, document.title, window.location.pathname + (qs ? `?${qs}` : ''));
+            }
+        }
+
+        // Verificar si llegó un enlace de restablecimiento de contraseña (?resetToken=...)
         const resetToken = params.get('resetToken');
         if (resetToken) {
             const targetUser = await window.FGEDB.validateResetToken(resetToken);

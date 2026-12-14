@@ -9,6 +9,8 @@
     const IDB_NAME = 'FGE_Informatica_Registro_DB_v1';
     const IDB_VERSION = 1;
     const SESSION_KEY = 'fge_active_session_v1';
+    const LAST_ACTIVITY_KEY = 'fge_last_activity_v1';
+    const INACTIVITY_LIMIT_MS = 60 * 60 * 1000; // 1 hora sin movimiento
     const STORES = ['users', 'catalog_items', 'records', 'audit_logs', 'meta'];
 
     let activeMode = 'local'; // 'firebase' | 'local'
@@ -18,6 +20,9 @@
     let fbDb = null;
     let currentUserCache = null;
     let initialized = false;
+    let sessionExpiredOnInit = false;
+    let lastActivityWriteMs = 0;
+    let inactivityMonitorCleanup = null;
 
     // ======================================================================
     // 1. SHA-256 PURO EN JS (Funciona en HTTPS, HTTP y file:// 100% Offline)
@@ -563,9 +568,119 @@
         }
     }
 
+    function getLastActivityTs() {
+        try {
+            const raw = localStorage.getItem(LAST_ACTIVITY_KEY);
+            const ts = parseInt(raw, 10);
+            return (!isNaN(ts) && ts > 0) ? ts : 0;
+        } catch (e) {
+            return 0;
+        }
+    }
+
+    function touchActivity(force = false) {
+        const now = Date.now();
+        if (!force && (now - lastActivityWriteMs) < 5000) return;
+        lastActivityWriteMs = now;
+        try {
+            localStorage.setItem(LAST_ACTIVITY_KEY, String(now));
+        } catch (e) { /* noop */ }
+    }
+
+    function clearLastActivity() {
+        lastActivityWriteMs = 0;
+        try {
+            localStorage.removeItem(LAST_ACTIVITY_KEY);
+        } catch (e) { /* noop */ }
+    }
+
+    function isSessionExpiredByInactivity() {
+        const last = getLastActivityTs();
+        return last > 0 && (Date.now() - last) >= INACTIVITY_LIMIT_MS;
+    }
+
+    function stopInactivityMonitor() {
+        if (typeof inactivityMonitorCleanup === 'function') {
+            try { inactivityMonitorCleanup(); } catch (e) { /* noop */ }
+            inactivityMonitorCleanup = null;
+        }
+    }
+
+    function startInactivityMonitor() {
+        if (inactivityMonitorCleanup) return;
+        let timeoutId = null;
+        let loggingOut = false;
+
+        if (!getLastActivityTs()) {
+            touchActivity(true);
+        }
+
+        const triggerInactivityLogout = async () => {
+            if (loggingOut) return;
+            loggingOut = true;
+            stopInactivityMonitor();
+            try { await logout(); } catch (e) { /* noop */ }
+            window.location.href = 'index.html?expired=1';
+        };
+
+        const checkAndReschedule = () => {
+            if (!currentUserCache) return;
+            const last = getLastActivityTs() || Date.now();
+            const remaining = INACTIVITY_LIMIT_MS - (Date.now() - last);
+            if (remaining <= 0) {
+                triggerInactivityLogout();
+                return;
+            }
+            if (timeoutId) clearTimeout(timeoutId);
+            timeoutId = setTimeout(checkAndReschedule, Math.min(remaining + 250, INACTIVITY_LIMIT_MS));
+        };
+
+        const onUserActivity = () => {
+            if (isSessionExpiredByInactivity()) {
+                triggerInactivityLogout();
+                return;
+            }
+            touchActivity(false);
+            checkAndReschedule();
+        };
+
+        const onVisibilityChange = () => {
+            if (!document.hidden) checkAndReschedule();
+        };
+
+        const onStorage = (e) => {
+            if (e.key === LAST_ACTIVITY_KEY) {
+                if (!e.newValue && currentUserCache) {
+                    triggerInactivityLogout();
+                } else {
+                    checkAndReschedule();
+                }
+            } else if (e.key === SESSION_KEY && !e.newValue && currentUserCache) {
+                stopInactivityMonitor();
+                window.location.href = 'index.html';
+            }
+        };
+
+        const activityEvents = ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click', 'pointerdown', 'input'];
+        activityEvents.forEach((evt) => window.addEventListener(evt, onUserActivity, { passive: true }));
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        window.addEventListener('storage', onStorage);
+        const intervalId = setInterval(checkAndReschedule, 15000);
+
+        checkAndReschedule();
+
+        inactivityMonitorCleanup = () => {
+            if (timeoutId) clearTimeout(timeoutId);
+            clearInterval(intervalId);
+            activityEvents.forEach((evt) => window.removeEventListener(evt, onUserActivity));
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+            window.removeEventListener('storage', onStorage);
+        };
+    }
+
     async function init() {
         if (initialized) {
-            return { mode: activeMode, user: currentUserCache };
+            return { mode: activeMode, user: currentUserCache, expired: sessionExpiredOnInit };
         }
         await openLocalDB();
         await seedLocalIfEmpty();
@@ -646,8 +761,21 @@
             }
         }
 
+        // Cerrar sesión automáticamente si transcurrió 1 hora sin movimiento
+        if (currentUserCache && isSessionExpiredByInactivity()) {
+            sessionExpiredOnInit = true;
+            if (activeMode === 'firebase' && fbAuth) {
+                try { await fbAuth.signOut(); } catch (e) { /* noop */ }
+            }
+            currentUserCache = null;
+            saveLocalSession(null);
+            clearLastActivity();
+        } else if (currentUserCache && !getLastActivityTs()) {
+            touchActivity(true);
+        }
+
         initialized = true;
-        return { mode: activeMode, user: currentUserCache };
+        return { mode: activeMode, user: currentUserCache, expired: sessionExpiredOnInit };
     }
 
     function getMode() {
@@ -744,7 +872,9 @@
             }
 
             currentUserCache = sanitizeUser(profile);
+            sessionExpiredOnInit = false;
             saveLocalSession(currentUserCache);
+            touchActivity(true);
             if (currentUserCache.role === 'admin') {
                 await seedFirebaseCatalogsIfEmpty();
                 await cleanupExistingMpPrefixes();
@@ -774,28 +904,33 @@
         }
 
         currentUserCache = sanitizeUser(found);
+        sessionExpiredOnInit = false;
         saveLocalSession(currentUserCache);
+        touchActivity(true);
         return currentUserCache;
     }
 
     async function logout() {
+        stopInactivityMonitor();
         if (activeMode === 'firebase' && fbAuth) {
             try { await fbAuth.signOut(); } catch (e) {}
         }
         currentUserCache = null;
         saveLocalSession(null);
+        clearLastActivity();
     }
 
     async function requireSession({ adminOnly = false } = {}) {
         await init();
         if (!currentUserCache) {
-            window.location.href = 'index.html';
+            window.location.href = sessionExpiredOnInit ? 'index.html?expired=1' : 'index.html';
             return null;
         }
         if (adminOnly && currentUserCache.role !== 'admin') {
             window.location.href = 'dashboard.html';
             return null;
         }
+        startInactivityMonitor();
         return currentUserCache;
     }
 
