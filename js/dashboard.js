@@ -207,21 +207,26 @@
     }
 
     function renderTableAndKPIs() {
-        const list = getVisibleRecords();
+        const allMatching = getVisibleRecords();
         const showAll = document.getElementById('toggleShowAllUsers').checked;
+        const maxRows = showAll ? 50 : 20;
+        const list = allMatching.slice(0, maxRows);
+
         document.getElementById('toggleScopeLabel').textContent = showAll
-            ? 'Vista: Todos los Usuarios'
-            : 'Vista: Mis Registros';
+            ? 'Vista: Todos los Usuarios (últimos 50)'
+            : 'Vista: Mis Registros (últimos 20)';
 
         // KPIs
-        const kpis = window.FGECharts.computeReportKPIs(list);
-        const sinEvEntrega = list.filter(r => !r.fechaEntregaEvidenciasLocked || !r.custodioRecibeEvidenciaLocked).length;
+        const kpis = window.FGECharts.computeReportKPIs(allMatching);
+        const sinEvEntrega = allMatching.filter(r => !r.fechaEntregaEvidenciasLocked || !r.custodioRecibeEvidenciaLocked).length;
         document.getElementById('kpiTotal').textContent = kpis.total;
         document.getElementById('kpiDictamenes').textContent = kpis.dictamenes;
         document.getElementById('kpiInformes').textContent = kpis.informes;
         document.getElementById('kpiPendientes').textContent = kpis.pendientes;
         document.getElementById('kpiSinEvidenciaEntrega').textContent = sinEvEntrega;
-        document.getElementById('tableCountInfo').textContent = `${list.length} registro${list.length === 1 ? '' : 's'} mostrado${list.length === 1 ? '' : 's'}`;
+        document.getElementById('tableCountInfo').textContent = allMatching.length > list.length
+            ? `Mostrando últimos ${list.length} de ${allMatching.length} registros`
+            : `${list.length} registro${list.length === 1 ? '' : 's'} mostrado${list.length === 1 ? '' : 's'}`;
 
         const tbody = document.getElementById('recordsTableBody');
         if (list.length === 0) {
